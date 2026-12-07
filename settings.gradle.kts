@@ -18,6 +18,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Google-hosted mirror of Maven Central; use it before Central if Central returns 403.
+        maven { url = uri("https://maven-central-eu.storage-download.googleapis.com/maven2/") }
         mavenCentral()
     }
 }
