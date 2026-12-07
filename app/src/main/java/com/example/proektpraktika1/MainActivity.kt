@@ -57,7 +57,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.proektpraktika1.data.AppDatabase
 import com.example.proektpraktika1.data.RequestCategories
 import com.example.proektpraktika1.data.RequestDraft
@@ -143,6 +143,7 @@ private fun RequestsListScreen(
 ) {
     val requests by viewModel.requests.collectAsState()
     val hideCompleted by viewModel.hideCompleted.collectAsState()
+    val loadError by viewModel.loadError.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("Все категории") }
     var priority by rememberSaveable { mutableStateOf("Любой приоритет") }
@@ -191,7 +192,12 @@ private fun RequestsListScreen(
                 Switch(checked = hideCompleted, onCheckedChange = viewModel::setHideCompleted)
             }
             HorizontalDivider()
+            if (loadError != null) {
+                Text(loadError!!, color = MaterialTheme.colorScheme.error)
+                OutlinedButton(onClick = viewModel::retryLoad) { Text("Повторить загрузку") }
+            }
             when {
+                loadError != null -> EmptyState("Ошибка загрузки", "Проверьте сохранённые данные и повторите попытку.")
                 requests.isEmpty() -> EmptyState(
                     title = "Заявок пока нет",
                     message = "Нажмите «+», чтобы зарегистрировать первую неисправность."
@@ -290,11 +296,7 @@ private fun RequestDetailScreen(
                 Text(request.description.ifBlank { "Описание не заполнено." })
                 if (!request.imageUri.isNullOrBlank()) {
                     Text("Фотография", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    AsyncImage(
-                        model = Uri.parse(request.imageUri),
-                        contentDescription = "Фотография неисправности",
-                        modifier = Modifier.fillMaxWidth().height(220.dp)
-                    )
+                    RequestPhoto(request.imageUri, Modifier.fillMaxWidth().height(220.dp))
                 } else {
                     Text("Фотография не приложена", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -386,7 +388,7 @@ private fun RequestFormScreen(
                 Text(if (imageUri == null) "Прикрепить фотографию" else "Заменить фотографию")
             }
             if (imageUri != null) {
-                AsyncImage(model = imageUri, contentDescription = "Выбранная фотография", modifier = Modifier.fillMaxWidth().height(180.dp))
+                RequestPhoto(imageUri!!, Modifier.fillMaxWidth().height(180.dp))
                 TextButton(onClick = { imageUri = null }) { Text("Убрать фотографию") }
             }
             if (error != null) Text(error!!, color = MaterialTheme.colorScheme.error)
@@ -418,6 +420,18 @@ private fun ChoiceDropdown(selected: String, options: List<String>, onSelect: (S
             }
         }
     }
+}
+
+
+@Composable
+private fun RequestPhoto(uri: String, modifier: Modifier = Modifier) {
+    SubcomposeAsyncImage(
+        model = Uri.parse(uri),
+        contentDescription = "Фотография неисправности",
+        modifier = modifier,
+        loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Загрузка фотографии…") } },
+        error = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Не удалось открыть файл изображения", color = MaterialTheme.colorScheme.error) } }
+    )
 }
 
 @Composable
