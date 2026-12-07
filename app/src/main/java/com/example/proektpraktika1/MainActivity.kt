@@ -208,7 +208,7 @@ private fun RequestsListScreen(
                 )
                 else -> LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.weight(1f)
                 ) {
                     items(visible, key = { it.id }) { request ->
                         RequestListCard(request = request, onClick = { onOpen(request.id) })
