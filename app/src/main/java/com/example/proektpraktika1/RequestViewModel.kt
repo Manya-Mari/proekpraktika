@@ -8,6 +8,9 @@ import com.example.proektpraktika1.data.RequestEntity
 import com.example.proektpraktika1.data.RequestRepository
 import com.example.proektpraktika1.data.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -17,8 +20,16 @@ class RequestViewModel(
     private val repository: RequestRepository,
     private val settings: SettingsRepository
 ) : ViewModel() {
+    private val refreshRequests = MutableStateFlow(0)
+    private val _loadError = MutableStateFlow<String?>(null)
+    val loadError: StateFlow<String?> = _loadError
+
     val requests: StateFlow<List<RequestEntity>> =
-        repository.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        refreshRequests.flatMapLatest {
+            repository.observeAll()
+                .onEach { _loadError.value = null }
+                .catch { _loadError.value = "Не удалось прочитать сохранённые заявки. Попробуйте обновить список."; emit(emptyList()) }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val hideCompleted: StateFlow<Boolean> =
         settings.hideCompleted.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -46,6 +57,7 @@ class RequestViewModel(
     }
 
     fun clearFormError() { _formError.value = null }
+    fun retryLoad() { refreshRequests.value += 1 }
 
     fun advanceStatus(id: Long) {
         viewModelScope.launch { runCatching { repository.advanceStatus(id) } }
